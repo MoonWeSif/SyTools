@@ -1,6 +1,8 @@
 #!/bin/zsh
 # 把发版要用的密钥存进 GitHub（仓库的 release 环境，加密保存，存进去后谁都看不到原文）。
 # 用法：scripts/setup-release-secrets.sh [证书.p12] [AuthKey_XXXXXXXXXX.p8]
+# .p12 从「钥匙串访问」导出：可以是「Developer ID Application」证书（带私钥），也可以只是它的私钥
+# （本机的证书在「系统」钥匙串、私钥在「登录」钥匙串，只能导出私钥），缺的证书由脚本补上。
 # 不写文件名时，用「下载」里最新的那个。存之前先在本机验证能不能用；密码不会显示，也不会写到任何文件里。
 # 证书换新（2028-01-10 到期）或密钥重建后，再运行一次就会覆盖旧的。
 set -euo pipefail
@@ -18,7 +20,7 @@ gh api "repos/$REPO/environments/$ENVIRONMENT" >/dev/null 2>&1 || fail "仓库 $
 # om[1]：最新的一个；N：没有就算空。
 downloads=(~/Downloads/*.p12(Nom[1])); P12="${1:-${downloads[1]:-}}"
 downloads=(~/Downloads/AuthKey_*.p8(Nom[1])); P8="${2:-${downloads[1]:-}}"
-[[ -f "$P12" ]] || fail "「下载」里没有 .p12 证书。.cer 不含私钥，不能用：在「钥匙串访问」› 登录 › 我的证书 里，右键「Developer ID Application」导出，格式选 .p12"
+[[ -f "$P12" ]] || fail "「下载」里没有 .p12 证书。.cer 不含私钥，不能用：在「钥匙串访问」› 登录 › 密钥 里，右键专用密钥「SyTools Developer ID」导出，格式选 .p12"
 [[ -f "$P8" ]] || fail "「下载」里没有 AuthKey_….p8"
 KEY_ID="${${P8:t:r}#AuthKey_}"
 [[ "$KEY_ID" =~ '^[A-Z0-9]{8,14}$' ]] || fail "认不出密钥编号：文件名要保持下载时的样子（AuthKey_XXXXXXXXXX.p8），现在是 ${P8:t}"
@@ -47,9 +49,17 @@ trap 'security delete-keychain "$KEYCHAIN" 2>/dev/null || true; rm -rf "${WORK:?
 temporary=$(uuidgen)
 security create-keychain -p "$temporary" "$KEYCHAIN"
 security unlock-keychain -p "$temporary" "$KEYCHAIN"
-security import "$P12" -k "$KEYCHAIN" -P "$password" >/dev/null 2>&1 || fail "打不开证书：密码不对，或者文件不是 .p12"
-security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "Developer ID Application: .*($TEAM)" \
-  || fail "这个 .p12 不能用来签名：要选「Developer ID Application」那张，并且带着私钥"
+security import "$P12" -k "$KEYCHAIN" -P "$password" -A >/dev/null 2>&1 || fail "打不开 .p12：密码不对，或者文件不是 .p12"
+usable() { security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "Developer ID Application: .*($TEAM)"; }
+if ! usable; then
+  # 只有私钥：从本机钥匙串里取出证书（公开的部分）放到一起，再导出成完整的一份。
+  security find-certificate -a -c "Developer ID Application" -p > "$WORK/certificate.pem" 2>/dev/null || true
+  security import "$WORK/certificate.pem" -k "$KEYCHAIN" >/dev/null 2>&1 || true
+  usable || fail "这个 .p12 不能用来签名：里面没有「Developer ID Application」的私钥"
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$temporary" "$KEYCHAIN" >/dev/null 2>&1
+  security export -k "$KEYCHAIN" -t identities -f pkcs12 -P "$password" -o "$WORK/complete.p12" >/dev/null 2>&1 || fail "没能把私钥和证书合成一份"
+  P12="$WORK/complete.p12"
+fi
 print "✓ 证书可用"
 
 xcrun notarytool history --key "$P8" --key-id "$KEY_ID" --issuer "$issuer" >/dev/null 2>&1 \
