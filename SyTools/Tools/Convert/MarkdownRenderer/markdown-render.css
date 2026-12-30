@@ -1,0 +1,308 @@
+/*
+ * SyTools Markdown 排版样式：转 PDF、转网页、预览共用（docs/converter-design.md 11.3）。
+ * 用系统的网页引擎排版、打印成 PDF；转网页时这份样式原样内嵌。
+ */
+
+@page { size: A4; margin: 22mm 20mm 24mm 20mm; }
+
+/* 中文用冬青黑体：苹方、黑体写进 PDF 后，「一、文、行」这类字复制出来会变成部首字符（2026-12-11 实测，网页引擎也一样）。
+   只对汉字和全角标点生效，英文、数字仍用系统字体。 */
+@font-face {
+  font-family: "SyTools CJK";
+  src: local("HiraginoSansGB-W3");
+  font-weight: 100 500;
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "SyTools CJK";
+  src: local("HiraginoSansGB-W6");
+  font-weight: 600 900;
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
+:root {
+  --text: #1f2328;
+  --heading: #111418;
+  --muted: #59636e;
+  --line: #d1d9e0;
+  --soft: #f6f8fa;
+  --accent: #0b57d0;
+  /* 代码里的中文也要用冬青黑体：放在最前面（它只管汉字，英文照样用等宽字体）。放在后面不行：
+     系统等宽字体缺汉字时直接走它自己的后备字体（苹方），轮不到后面的字体，复制出来是部首字符。 */
+  --mono: "SyTools CJK", "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+  --ui: "SyTools CJK", -apple-system, "Helvetica Neue", sans-serif;
+}
+
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: "SyTools CJK", -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.75;
+  color: var(--text);
+  background: #fff;
+  font-kerning: normal;
+  overflow-wrap: break-word;
+}
+
+/* 在浏览器里打开转出来的网页：居中一栏。 */
+@media screen {
+  body { padding: 48px 24px 80px; }
+  main.doc { max-width: 760px; margin: 0 auto; }
+}
+
+main.doc { text-align: justify; }
+main.doc > :first-child { margin-top: 0 !important; }
+
+/* ---------- 标题 ---------- */
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--heading);
+  text-align: left;
+  break-after: avoid;
+  page-break-after: avoid;
+  break-inside: avoid;
+}
+h1 { font-size: 20pt; margin: 28pt 0 14pt; padding-bottom: 7pt; border-bottom: 1.2pt solid var(--heading); }
+h2 { font-size: 15pt; margin: 22pt 0 9pt; padding-bottom: 4pt; border-bottom: 0.5pt solid var(--line); }
+h3 { font-size: 12.5pt; margin: 17pt 0 7pt; }
+h4 { font-size: 11pt; margin: 14pt 0 6pt; }
+h5 { font-size: 10.5pt; margin: 12pt 0 5pt; }
+h6 { font-size: 10.5pt; margin: 12pt 0 5pt; color: var(--muted); }
+h1 + h2, h2 + h3, h3 + h4 { margin-top: 10pt; }
+a.sy-self { color: inherit; }
+
+/* 文件开头 YAML 里的标题、作者、日期。 */
+header.doc-title { text-align: center; margin: 0 0 22pt; break-after: avoid; }
+header.doc-title .title { font-size: 22pt; font-weight: 600; line-height: 1.35; color: var(--heading); }
+header.doc-title .subtitle { font-size: 13pt; color: var(--muted); margin-top: 4pt; }
+header.doc-title .meta { font-size: 10.5pt; color: var(--muted); margin-top: 8pt; }
+header.doc-title .meta span + span::before { content: "　·　"; }
+
+/* ---------- 正文 ---------- */
+
+p { margin: 0 0 8pt; orphans: 2; widows: 2; }
+main.doc.indent > p { text-indent: 2em; }
+a { color: var(--accent); text-decoration: none; }
+strong, b { font-weight: 600; }
+del, s { color: var(--muted); }
+mark { background: #fff2a8; color: inherit; padding: 0 1.5pt; border-radius: 1.5pt; }
+sup, sub { font-size: 0.72em; line-height: 0; }
+abbr[title] { text-decoration: underline dotted; }
+hr { border: none; border-top: 0.6pt solid var(--line); margin: 16pt 0; }
+
+details { margin: 0 0 8pt; }
+details > summary { font-weight: 600; margin-bottom: 4pt; }
+
+/* ---------- 列表 ---------- */
+
+ul, ol { margin: 0 0 8pt; padding-left: 22pt; }
+li { margin: 2.5pt 0; }
+li > p { margin: 0 0 4pt; }
+li > ul, li > ol { margin: 2pt 0; }
+li::marker { color: var(--muted); }
+ol > li::marker { font-variant-numeric: tabular-nums; }
+ul { list-style: disc; }
+ul ul { list-style: circle; }
+ul ul ul { list-style: square; }
+ol ol { list-style: lower-alpha; }
+ol ol ol { list-style: lower-roman; }
+
+/* 任务列表：画成方框，勾选的打勾。 */
+ul.task-list { list-style: none; padding-left: 4pt; }
+li.task-item { list-style: none; }
+.task-box {
+  display: inline-block;
+  position: relative;
+  width: 8.5pt;
+  height: 8.5pt;
+  margin-right: 6pt;
+  vertical-align: -0.5pt;
+  border: 0.8pt solid #8c959f;
+  border-radius: 2pt;
+  background: #fff;
+  box-sizing: border-box;
+}
+.task-box.checked { background: #1f6feb; border-color: #1f6feb; }
+.task-box.checked::after {
+  content: "";
+  position: absolute;
+  left: 2.3pt;
+  top: 0.4pt;
+  width: 2.4pt;
+  height: 4.6pt;
+  border: solid #fff;
+  border-width: 0 1.1pt 1.1pt 0;
+  transform: rotate(45deg);
+}
+
+dl { margin: 0 0 8pt; }
+dt { font-weight: 600; margin-top: 6pt; break-after: avoid; }
+dd { margin: 2pt 0 4pt 22pt; }
+
+/* ---------- 引用和提示框 ---------- */
+
+blockquote {
+  margin: 4pt 0 12pt;
+  padding: 6pt 12pt;
+  border-left: 3pt solid #c5ccd3;
+  background: #f5f6f8;
+  color: #454c54;
+  border-radius: 0 3pt 3pt 0;
+}
+blockquote > :first-child { margin-top: 0; }
+blockquote > :last-child { margin-bottom: 0; }
+blockquote blockquote { margin: 6pt 0; background: #eceef1; }
+
+/* GitHub 式提示框：> [!NOTE] 等。 */
+blockquote.alert { color: var(--text); }
+blockquote.alert .alert-title { font-weight: 600; margin-bottom: 3pt; }
+blockquote.alert-note { border-left-color: #0969da; background: #f0f6ff; } .alert-note .alert-title { color: #0969da; }
+blockquote.alert-tip { border-left-color: #1a7f37; background: #effaf2; } .alert-tip .alert-title { color: #1a7f37; }
+blockquote.alert-important { border-left-color: #8250df; background: #f6f2ff; } .alert-important .alert-title { color: #8250df; }
+blockquote.alert-warning { border-left-color: #bf8700; background: #fff8e5; } .alert-warning .alert-title { color: #9a6700; }
+blockquote.alert-caution { border-left-color: #cf222e; background: #fff1f0; } .alert-caution .alert-title { color: #cf222e; }
+
+/* ---------- 代码 ---------- */
+
+code, kbd, samp, pre { font-family: var(--mono); }
+:not(pre) > code {
+  font-size: 0.86em;
+  background: #eff1f3;
+  border-radius: 3pt;
+  padding: 0.6pt 3.5pt;
+  overflow-wrap: anywhere;
+}
+kbd {
+  font-size: 0.82em;
+  padding: 0 3.5pt;
+  border: 0.5pt solid #c9ced4;
+  border-bottom-width: 1.2pt;
+  border-radius: 3pt;
+  background: #fafbfc;
+}
+pre {
+  position: relative;
+  margin: 4pt 0 12pt;
+  padding: 8pt 11pt;
+  font-size: 8.8pt;
+  line-height: 1.6;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border: 0.5pt solid #e1e5ea;
+  border-radius: 4pt;
+  break-inside: avoid;
+}
+pre code { font-size: inherit; background: none; padding: 0; border-radius: 0; }
+pre[data-lang] { padding-top: 13pt; }
+pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 3pt;
+  right: 8pt;
+  font-family: var(--ui);
+  font-size: 6.8pt;
+  color: #8b949e;
+  letter-spacing: 0.3pt;
+}
+
+/* 语法着色：参考 GitHub 浅色，颜色偏深，黑白打印也分得清。 */
+.hljs-comment, .hljs-quote { color: #6e7781; font-style: italic; }
+.hljs-keyword, .hljs-doctag, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_ { color: #cf222e; }
+.hljs-title, .hljs-title.class_, .hljs-title.function_, .hljs-title.class_.inherited__ { color: #8250df; }
+.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator, .hljs-variable, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id { color: #0550ae; }
+.hljs-regexp, .hljs-string, .hljs-meta .hljs-string { color: #0a3069; }
+.hljs-built_in, .hljs-symbol, .hljs-bullet { color: #953800; }
+.hljs-name, .hljs-selector-tag, .hljs-selector-pseudo { color: #116329; }
+.hljs-section { color: #0550ae; font-weight: 600; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+.hljs-addition { color: #116329; background: #dafbe1; }
+.hljs-deletion { color: #82071e; background: #ffebe9; }
+
+/* ---------- 表格 ---------- */
+
+table {
+  width: 100%;
+  margin: 4pt 0 12pt;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  line-height: 1.55;
+  text-align: left;
+  break-inside: avoid;
+}
+thead { display: table-header-group; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+th, td { padding: 4.5pt 8pt; border: 0.5pt solid var(--line); vertical-align: top; }
+th { background: #eef1f4; font-weight: 600; color: var(--heading); }
+tbody tr:nth-child(even) td { background: #f8f9fb; }
+td code, th code { font-size: 0.9em; }
+
+/* ---------- 图片、公式 ---------- */
+
+img { max-width: 100%; height: auto; }
+figure { margin: 8pt 0 12pt; text-align: center; break-inside: avoid; }
+figure img { display: block; margin: 0 auto; max-height: 120mm; object-fit: contain; }
+figcaption { margin-top: 6pt; font-size: 9pt; line-height: 1.5; color: var(--muted); text-align: center; }
+.figure-number { font-weight: 600; margin-right: 0.6em; }
+
+math { font-family: "SyTools CJK", "STIX Two Math", math; font-size: 1.05em; }
+.math-block { margin: 6pt 0 10pt; text-align: center; break-inside: avoid; overflow-wrap: normal; }
+.math-block math { display: block; }
+/* 带编号的公式：公式居中，编号靠右（编号由 markdown-render.js 从公式里拿出来）。 */
+.math-block.numbered { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8pt; align-items: center; }
+.math-block.numbered .math-body { grid-column: 2; }
+.math-block.numbered .math-number { grid-column: 3; justify-self: end; }
+.titled-table { break-inside: avoid; page-break-inside: avoid; }
+/* temml 靠这几个样式名对齐：多行公式按等号对齐，分段函数靠左。 */
+math mtd.tml-left { text-align: left; text-align: -webkit-left; }
+math mtd.tml-right { text-align: right; text-align: -webkit-right; }
+/* 对齐只管整格，不能传给格子里的符号，否则会各自靠右叠在一起。 */
+math mtd.tml-left > *, math mtd.tml-right > * { text-align: start; }
+math mtable.tml-jot mtd { padding-top: 0.35ex; padding-bottom: 0.35ex; }
+.math-error { color: #cf222e; font-family: var(--mono); font-size: 0.9em; }
+
+/* ---------- 脚注 ---------- */
+
+sup.footnote-ref { font-size: 0.7em; }
+sup.footnote-ref a { padding: 0 0.5pt; }
+section.footnotes {
+  margin-top: 22pt;
+  padding-top: 8pt;
+  border-top: 0.5pt solid var(--line);
+  font-size: 9pt;
+  line-height: 1.6;
+  color: #3d444d;
+  text-align: left;
+}
+section.footnotes ol { padding-left: 16pt; margin: 0; }
+section.footnotes li { margin: 2pt 0; }
+section.footnotes li p { margin: 0; }
+a.footnote-backref { font-family: var(--ui); margin-left: 3pt; }
+
+/* ---------- 目录页 ---------- */
+
+nav.toc { break-after: page; page-break-after: always; }
+nav.toc .toc-title {
+  margin: 0 0 16pt;
+  padding: 0;
+  border: none;
+  text-align: center;
+  font-size: 16pt;
+  font-weight: 600;
+  letter-spacing: 8pt;
+}
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li { margin: 0; }
+nav.toc li.toc-2 { padding-left: 16pt; }
+nav.toc li.toc-3 { padding-left: 32pt; }
+nav.toc a { display: flex; align-items: baseline; padding: 2.5pt 0; color: var(--text); text-align: left; }
+nav.toc li.toc-1 > a { font-weight: 600; padding-top: 5pt; }
+nav.toc .toc-text { flex: 0 1 auto; }
+nav.toc .toc-dots { flex: 1 1 auto; min-width: 12pt; margin: 0 6pt; border-bottom: 0.8pt dotted #aab2bb; transform: translateY(-3pt); }
+nav.toc .toc-page { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); }

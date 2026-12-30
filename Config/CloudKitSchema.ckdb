@@ -1,0 +1,68 @@
+// SyTools 的 CloudKit 数据结构（容器 iCloud.com.syferie.SyTools，私有数据库，自定义区域 Library）。
+// 字段和 CloudKitTransport.swift 里的 Key、makeRecord / remoteRecord 一一对应；书签内容、名字、打开记录用加密字段。
+//
+// 为什么要显式定义：在私有数据库里第一次存某种新类型的记录时，开发环境本该自动建结构，
+// 但这一步对这个账户会返回「Internal server error」（2026-12-09 实测），类型已存在时保存正常。
+// 导入方式：CloudKit 控制台 › 开发环境 › Import Schema…，或 `xcrun cktool import-schema`。
+// 上线前把开发环境的结构部署到生产环境（控制台 › Deploy Schema Changes…）。
+// 以后加字段：先改这个文件并重新导入，再改代码（字段规则见 docs/sync-design.md 5.4）。
+
+DEFINE SCHEMA
+
+    RECORD TYPE Bookmark (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        title           ENCRYPTED STRING,
+        url             ENCRYPTED STRING,
+        notes           ENCRYPTED STRING,
+        tags            LIST<ENCRYPTED STRING>,
+        folderID        STRING,
+        starred         INT64,
+        createdAt       TIMESTAMP,
+        updatedAt       TIMESTAMP,
+        stamps          STRING
+    );
+
+    RECORD TYPE Folder (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        name            ENCRYPTED STRING,
+        parentID        STRING,
+        symbol          STRING,
+        color           STRING,
+        position        INT64,
+        createdAt       TIMESTAMP,
+        stamps          STRING
+    );
+
+    RECORD TYPE Device (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        name            ENCRYPTED STRING,
+        lastSeen        TIMESTAMP,
+        usage           ENCRYPTED BYTES
+    );
+
+    RECORD TYPE Users (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        roles           LIST<INT64>,
+        GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );

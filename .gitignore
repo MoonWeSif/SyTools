@@ -1,0 +1,8 @@
+build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+参考/
+
+# 内部设计记录，只留在本机
+docs/
