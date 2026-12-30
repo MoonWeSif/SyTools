@@ -125,7 +125,8 @@ nonisolated enum AudioConverter {
         let source = try await loadSource(request.source)
         let (rate, channels) = targetLayout(source, options: request.options.audio, format: request.format)
         let reader = try AVAssetReader(asset: source.asset)
-        let output = AVAssetReaderTrackOutput(track: source.track, outputSettings: [
+        // 只有下面那条单独的线程会用它。
+        nonisolated(unsafe) let output = AVAssetReaderTrackOutput(track: source.track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: rate,
             AVNumberOfChannelsKey: channels,
@@ -147,16 +148,19 @@ nonisolated enum AudioConverter {
         ], commonFormat: .pcmFormatFloat32, interleaved: false)
         guard reader.startReading() else { throw ConvertError.unreadable(reader.error?.localizedDescription ?? "读不了这个文件") }
         defer { if reader.status == .reading { reader.cancelReading() } }
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            let frames = CMSampleBufferGetNumSamples(sample)
-            guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: AVAudioFrameCount(frames)) else { continue }
-            buffer.frameLength = AVAudioFrameCount(frames)
-            let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
-            guard status == noErr else { throw ConvertError.failed("读取声音数据失败（\(status)）") }
-            try file.write(from: buffer)
-            if source.duration > 0 {
-                progress(min(1, CMSampleBufferGetPresentationTimeStamp(sample).seconds / source.duration))
+        let duration = source.duration
+        try await BlockingWork.run { cancelled in
+            while let sample = output.copyNextSampleBuffer() {
+                if cancelled.isSet { throw CancellationError() }
+                let frames = CMSampleBufferGetNumSamples(sample)
+                guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: AVAudioFrameCount(frames)) else { continue }
+                buffer.frameLength = AVAudioFrameCount(frames)
+                let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
+                guard status == noErr else { throw ConvertError.failed("读取声音数据失败（\(status)）") }
+                try file.write(from: buffer)
+                if duration > 0 {
+                    progress(min(1, CMSampleBufferGetPresentationTimeStamp(sample).seconds / duration))
+                }
             }
         }
         if reader.status == .failed { throw ConvertError.failed(reader.error?.localizedDescription ?? "读取失败") }
@@ -175,16 +179,11 @@ nonisolated enum MediaPump {
         guard writer.startWriting() else { throw ConvertError.failed(writer.error?.localizedDescription ?? "写不了输出文件") }
         writer.startSession(atSourceTime: .zero)
 
-        let cancelled = CancelFlag()
-        let box = PumpBox(pairs: pairs)
-        await withTaskCancellationHandler {
-            await Task.detached(priority: .userInitiated) {
-                box.loop(writer: writer, cancelled: cancelled, duration: duration, progress: progress)
-            }.value
-        } onCancel: {
-            cancelled.set()
+        let box = PumpBox(writer: writer, pairs: pairs)
+        try await BlockingWork.run { cancelled in
+            box.loop(cancelled: cancelled, duration: duration, progress: progress)
         }
-        if cancelled.isSet || Task.isCancelled {
+        if Task.isCancelled {
             reader.cancelReading()
             writer.cancelWriting()
             throw ConvertError.cancelled
@@ -205,15 +204,35 @@ nonisolated enum MediaPump {
     }
 }
 
-/// 轮询循环（在后台线程上跑）。
+/// 要干等系统的活（读写音视频）放到单独的线程上做。
+///
+/// Swift 并发的线程数和核数一样多，不能拿来干等：几个转换一起占满后，别的任务都动不了，点「取消」也没有反应。
+nonisolated enum BlockingWork {
+    static func run<T: Sendable>(_ body: @escaping @Sendable (CancelFlag) throws -> T) async throws -> T {
+        let cancelled = CancelFlag()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue(label: "com.syferie.SyTools.media", qos: .userInitiated, autoreleaseFrequency: .workItem).async {
+                    continuation.resume(with: Result { try body(cancelled) })
+                }
+            }
+        } onCancel: {
+            cancelled.set()
+        }
+    }
+}
+
+/// 轮询循环（在单独的线程上跑，见 BlockingWork）。
 private nonisolated final class PumpBox: @unchecked Sendable {
+    let writer: AVAssetWriter
     let pairs: [(AVAssetReaderOutput, AVAssetWriterInput)]
 
-    init(pairs: [(AVAssetReaderOutput, AVAssetWriterInput)]) {
+    init(writer: AVAssetWriter, pairs: [(AVAssetReaderOutput, AVAssetWriterInput)]) {
+        self.writer = writer
         self.pairs = pairs
     }
 
-    func loop(writer: AVAssetWriter, cancelled: CancelFlag, duration: Double, progress: ConvertProgress) {
+    func loop(cancelled: CancelFlag, duration: Double, progress: ConvertProgress) {
         var finished = Array(repeating: false, count: pairs.count)
         var lastReported = -1.0
         while finished.contains(false) {

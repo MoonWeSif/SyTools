@@ -67,8 +67,8 @@ struct WeavonTests {
         let path = WeavonEngine.bundled.executable.path
         #expect(FileManager.default.isExecutableFile(atPath: path))
         #expect(try ProcessRunner.runSync(path, ["--version"], timeout: 10).hasPrefix("weavon \(WeavonEngine.version) "))
-        let architectures = try ProcessRunner.runSync("/usr/bin/lipo", ["-archs", path], timeout: 10)
-        #expect(architectures.contains("arm64") && architectures.contains("x86_64"))
+        let architectures = CFBundleCopyExecutableArchitecturesForURL(WeavonEngine.bundled.executable as CFURL) as? [Int] ?? []
+        #expect(Set(architectures) == [NSBundleExecutableArchitectureARM64, NSBundleExecutableArchitectureX86_64])
     }
 
     // MARK: - 从 Word 转出

@@ -167,8 +167,15 @@ struct TranslateEngineTests {
         #expect(ScreenTextRecognizer.joinLines(["", "  a  "]) == "a")
     }
 
+    /// 虚拟机（GitHub 的云端机器）里系统加载不了文字识别模型。
+    private static let isVirtualMachine: Bool = {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.hv_vmm_present", &value, &size, nil, 0) == 0 && value == 1
+    }()
+
     /// 截图翻译的识别部分：画一张带文字的图片交给 Vision（不需要屏幕录制权限）。
-    @Test func recognizesTextInRenderedImage() throws {
+    @Test(.disabled(if: isVirtualMachine, "虚拟机里没有文字识别模型")) func recognizesTextInRenderedImage() throws {
         let size = NSSize(width: 900, height: 220)
         let image = NSImage(size: size, flipped: false) { rect in
             NSColor.white.setFill()

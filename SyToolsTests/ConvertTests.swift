@@ -373,6 +373,22 @@ struct VideoConvertTests {
         task.cancel()
         await #expect(throws: (any Error).self) { try await task.value }
     }
+
+    /// 同时干等的转换比核数还多时，别的任务照样能跑。占着 Swift 的线程等的话，这里会一直卡住。
+    @Test(.timeLimit(.minutes(1))) func waitingConversionsLeaveOtherTasksRunning() async throws {
+        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        let gate = DispatchSemaphore(value: 0)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<count {
+                group.addTask { try await BlockingWork.run { _ in gate.wait() } }
+            }
+            group.addTask {
+                try await Task.sleep(for: .milliseconds(200))
+                for _ in 0..<count { gate.signal() }
+            }
+            try await group.waitForAll()
+        }
+    }
 }
 
 @Suite("格式转换：文档", .serialized)
