@@ -50,6 +50,16 @@ xcodebuild -project SyTools.xcodeproj -scheme SyTools -configuration Debug \
 
 之后用 `scripts/build.sh` 编译，`scripts/test.sh` 跑测试。`scripts/install.sh` 和 `scripts/share.sh` 是作者自己打包、公证用的，里面的团队编号也要换。
 
+## 发版
+
+推送到 `main` 或提 PR 时，GitHub Actions 会编译并跑全部测试。发新版本时推一个标签：
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+测试通过、在 GitHub 上批准之后，会自动打包、签名、公证，并发到 Releases。`v0.2.0-beta.1` 这样带后缀的标签发成预发布。签名用的密钥用 `scripts/setup-release-secrets.sh` 存进仓库的 `release` 环境。
+
 ## 目录
 
 | 位置 | 内容 |
