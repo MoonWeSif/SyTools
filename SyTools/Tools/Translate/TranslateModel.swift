@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 /// 大模型什么时候翻译（设置 › 翻译）。系统翻译免费又快，一直是边打边翻。
-nonisolated enum TranslateLLMTrigger: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum TranslateLLMTrigger: String, Codable, CaseIterable, Identifiable, Sendable {
     case pause
     case longPause
     case enterOnly

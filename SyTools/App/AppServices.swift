@@ -22,6 +22,8 @@ final class AppServices {
     let markdownEditor = MarkdownEditorController()
     /// 图片转 PDF（粘贴、排序、处理图片）。
     let imagePDF = ImagePDFController()
+    /// 设置和 API Key 在几台 Mac 之间同步（和书签同步分开开关）。
+    let settingsSync: SettingsSyncController
 
     private init() {
         var device = DeviceIdentity.current()
@@ -64,6 +66,9 @@ final class AppServices {
         if ProcessInfo.processInfo.arguments.contains("--translate-mock") { translate.engineOverride = [MockTranslateEngine(), MockSystemTranslateEngine()] }
         #endif
         self.translate = translate
+        settingsSync = Self.makeSettingsSync(
+            node: device.id, hotKeys: hotKeys, translate: translate, convert: convert, markdownEditor: markdownEditor, imagePDF: imagePDF
+        )
         let apps = AppCatalog()
         self.apps = apps
         let launcher = LauncherController(tools: [

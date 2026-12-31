@@ -7,13 +7,32 @@ final class MarkdownEditorController: NSObject, NSWindowDelegate {
     static let identifier = NSUserInterfaceItemIdentifier("SyTools.MarkdownEditor")
     static let autosaveName = "SyTools.MarkdownEditor"
 
-    private(set) lazy var model = MarkdownEditorModel(root: AppPaths.supportDirectory.appendingPathComponent("MarkdownDrafts", isDirectory: true))
+    private(set) lazy var model: MarkdownEditorModel = {
+        isModelCreated = true
+        return MarkdownEditorModel(root: AppPaths.supportDirectory.appendingPathComponent("MarkdownDrafts", isDirectory: true))
+    }()
+    private var isModelCreated = false
     private var window: NSWindow?
     private var isModelLoaded = false
 
     #if DEBUG
     var windowIfLoaded: NSWindow? { window }
     #endif
+
+    /// 版式选项（设置同步用）：编辑器还没打开过时直接改存着的，不为这个去建编辑器。
+    var options: DocumentOptions {
+        get {
+            isModelCreated ? model.options
+                : UserDefaults.standard.data(forKey: MarkdownEditorModel.optionsKey).flatMap { try? JSONDecoder().decode(DocumentOptions.self, from: $0) } ?? DocumentOptions()
+        }
+        set {
+            if isModelCreated {
+                model.options = newValue
+            } else if let data = try? JSONEncoder().encode(newValue) {
+                UserDefaults.standard.set(data, forKey: MarkdownEditorModel.optionsKey)
+            }
+        }
+    }
 
     /// 打开窗口，接着改上次的草稿。
     func show() { present() }

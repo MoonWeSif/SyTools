@@ -173,7 +173,8 @@ nonisolated struct WebDAVClient: Sendable {
     }
 }
 
-/// 密码和 API Key 保存在系统钥匙串里（不走 iCloud 同步）。默认是 WebDAV 密码的位置。
+/// 密码和 API Key 保存在这台 Mac 的登录钥匙串里。默认是 WebDAV 密码的位置。
+/// 打开「同步设置」后，API Key 另有一份放在 iCloud 钥匙串（`ICloudKeychain`），平时用的始终是这一份。
 nonisolated enum Keychain {
     static let webDAVService = "com.syferie.SyTools.webdav"
 

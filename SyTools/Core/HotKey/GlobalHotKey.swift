@@ -101,7 +101,8 @@ final class HotKeyManager {
     private(set) var failedIDs: Set<String> = []
 
     @ObservationIgnored private var tokens: [String: UInt32] = [:]
-    @ObservationIgnored private var isPaused = false
+    /// 正在录制快捷键。
+    @ObservationIgnored private(set) var isPaused = false
     @ObservationIgnored private let storage: HotKeyStorage
     @ObservationIgnored private let register: (KeyCombo, @escaping () -> Void) -> UInt32?
     @ObservationIgnored private let unregister: (UInt32) -> Void

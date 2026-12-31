@@ -120,7 +120,7 @@ nonisolated enum LanguageDetector {
     }
 }
 
-/// 翻译设置（只存在本机，不同步）。
+/// 翻译设置。存在本机；打开「同步设置」后在几台 Mac 之间同步（App/SyncedSettings.swift）。
 nonisolated enum TranslateSettings {
     static let firstLanguageKey = "translate.firstLanguage"
     static let secondLanguageKey = "translate.secondLanguage"
@@ -177,7 +177,7 @@ nonisolated enum TranslateSettings {
 }
 
 /// 划词翻译窗出现在哪。
-nonisolated enum TranslatePanelPosition: String, CaseIterable, Identifiable {
+nonisolated enum TranslatePanelPosition: String, Codable, CaseIterable, Identifiable {
     case nearMouse, topCenter
     var id: String { rawValue }
     var title: String {

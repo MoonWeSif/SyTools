@@ -203,8 +203,10 @@ private struct SyncSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            SettingsSyncSection(sync: AppServices.shared.settingsSync, services: AppServices.shared.translate.llmServices)
+
             if sync.isAvailable && sync.isEnabled {
-                Section("状态") {
+                Section("书签同步状态") {
                     LabeledContent("iCloud") {
                         Label(sync.status.title, systemImage: sync.status.symbol)
                             .foregroundStyle(sync.status.tint == .secondary ? Color.primary : sync.status.tint)
@@ -276,19 +278,19 @@ private struct SyncSettingsView: View {
                             .disabled(sync.status == .syncing)
                     }
                     LabeledContent("云端数据") {
-                        Button("删除 iCloud 中的数据…", role: .destructive) { confirmDeleteCloud = true }
+                        Button("删除 iCloud 中的书签…", role: .destructive) { confirmDeleteCloud = true }
                             .disabled(isDeletingCloud)
                     }
                 } header: {
-                    Text("高级")
+                    Text("书签高级选项")
                 } footer: {
-                    Text("云端缺少数据时可以重新上传。删除 iCloud 中的数据后会关闭同步，本机的书签不受影响；其他设备会收到提示。")
+                    Text("云端缺少数据时可以重新上传。删除 iCloud 中的书签后会关闭书签同步，本机的书签不受影响；其他设备会收到提示。")
                         .foregroundStyle(.secondary)
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(height: sync.isAvailable && sync.isEnabled ? 560 : 220)
+        .frame(height: 560)
         .confirmationDialog(
             "移除「\(deviceToRemove?.name ?? "")」？",
             isPresented: Binding(get: { deviceToRemove != nil }, set: { if !$0 { deviceToRemove = nil } }),
@@ -298,7 +300,7 @@ private struct SyncSettingsView: View {
         } message: { _ in
             Text("这台设备的打开记录会一并移除。如果它之后再同步，会重新出现在列表里。")
         }
-        .confirmationDialog("删除 iCloud 中的所有 SyTools 数据？", isPresented: $confirmDeleteCloud) {
+        .confirmationDialog("删除 iCloud 中的所有书签？", isPresented: $confirmDeleteCloud) {
             Button("删除并关闭同步", role: .destructive) {
                 isDeletingCloud = true
                 Task {
@@ -307,7 +309,7 @@ private struct SyncSettingsView: View {
                 }
             }
         } message: {
-            Text("云端的书签会被删除，同步随之关闭。本机的书签不受影响。其他设备会提示云端数据已被删除。")
+            Text("云端的书签会被删除，书签同步随之关闭。本机的书签不受影响。其他设备会提示云端数据已被删除。")
         }
     }
 }

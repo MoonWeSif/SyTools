@@ -22,12 +22,18 @@ struct TranslateSettingsView: View {
     @State private var screenRecordingGranted = ScreenRecordingPermission.isGranted
 
     private var service: TranslateService { AppServices.shared.translate }
+    private var sync: SettingsSyncController { AppServices.shared.settingsSync }
+
+    private var keyLocation: String {
+        if sync.isEnabled, sync.includesKeys { return "API Key 存在这台 Mac 的钥匙串里，并用 iCloud 钥匙串同步到你的其他 Mac。" }
+        return "API Key 只存在这台 Mac 的钥匙串里；想在几台 Mac 之间同步，可以在「同步」里打开。"
+    }
 
     var body: some View {
         Form {
             Section {
                 ForEach(service.llmServices.services) { item in
-                    LLMServiceRow(service: item, store: service.llmServices) {
+                    LLMServiceRow(service: item, store: service.llmServices, sync: sync) {
                         editing = EditingService(service: item, isNew: false)
                     }
                 }
@@ -47,7 +53,7 @@ struct TranslateSettingsView: View {
             } header: {
                 Text("大模型")
             } footer: {
-                Text("整句整段建议用大模型：译文更通顺，还能润色和讲解。可以加多家，开着并填好 Key 的都会参与翻译，排在前面的先显示。按调用量收费：打字时系统翻译边打边翻，大模型等你停下来（打拼音、选字不算停）或按 ↩ 才翻，翻过的同一段文字不再请求；启动器里的实时译文不用它。API Key 存在这台 Mac 的钥匙串里，不会同步。")
+                Text("整句整段建议用大模型：译文更通顺，还能润色和讲解。可以加多家，开着并填好 Key 的都会参与翻译，排在前面的先显示。按调用量收费：打字时系统翻译边打边翻，大模型等你停下来（打拼音、选字不算停）或按 ↩ 才翻，翻过的同一段文字不再请求；启动器里的实时译文不用它。" + keyLocation)
                     .foregroundStyle(.secondary)
             }
 
@@ -135,8 +141,12 @@ struct TranslateSettingsView: View {
         .formStyle(.grouped)
         .frame(height: 560)
         .sheet(item: $editing) { item in
-            LLMServiceEditor(service: item.service, isNew: item.isNew, store: service.llmServices)
+            LLMServiceEditor(service: item.service, isNew: item.isNew, store: service.llmServices,
+                             isShared: sync.isSynced(LLMServiceSync.recordID(item.service)))
         }
+        // 开着编辑框时，同步来的改动先等着，免得改到一半服务变了或没了。
+        .onChange(of: editing?.id) { _, id in service.llmServices.isEditing = id != nil }
+        .onDisappear { service.llmServices.isEditing = false }
         #if DEBUG
         .onAppear {
             // 调试：--edit-llm-service 打开第一个服务的编辑框（截图检查用）。
@@ -242,6 +252,7 @@ private struct EditingService: Identifiable {
 private struct LLMServiceRow: View {
     let service: LLMService
     let store: LLMServiceStore
+    let sync: SettingsSyncController
     let edit: () -> Void
 
     var body: some View {
@@ -282,8 +293,11 @@ private struct LLMServiceRow: View {
     private var status: (ok: Bool, text: String) {
         _ = store.keyRevision
         if service.model.trimmingCharacters(in: .whitespaces).isEmpty { return (false, "还没填模型") }
-        if store.isConfigured(service) { return (true, service.model) }
+        if store.isConfigured(service) {
+            return (true, sync.isEnabled && !LLMServiceSync.isShareable(service) ? "\(service.model) · 只在这台 Mac" : service.model)
+        }
         if LLMAPI.endpoint(service.baseURL, protocolKind: service.protocolKind) == nil { return (false, "接口地址不对") }
+        if sync.waitingKeys.contains(service.id.uuidString) { return (false, "等 API Key 从 iCloud 钥匙串传过来") }
         return (false, "还没填 API Key")
     }
 }
@@ -292,6 +306,8 @@ private struct LLMServiceRow: View {
 private struct LLMServiceEditor: View {
     let isNew: Bool
     let store: LLMServiceStore
+    /// 已经和其他 Mac 共用。
+    let isShared: Bool
     @State private var draft: LLMService
     @State private var apiKey: String
     @State private var fetchedModels: [String] = []
@@ -301,8 +317,9 @@ private struct LLMServiceEditor: View {
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    init(service: LLMService, isNew: Bool, store: LLMServiceStore) {
+    init(service: LLMService, isNew: Bool, store: LLMServiceStore, isShared: Bool) {
         self.isNew = isNew
+        self.isShared = isShared
         self.store = store
         _draft = State(initialValue: service)
         _apiKey = State(initialValue: isNew ? "" : store.apiKey(for: service))
@@ -384,7 +401,7 @@ private struct LLMServiceEditor: View {
                 dismiss()
             }
         } message: {
-            Text("它的 API Key 也会从钥匙串里删掉。")
+            Text(isShared ? "它的 API Key 也会从钥匙串里删掉。你其他 Mac 上的这个服务和 Key 会一起删除。" : "它的 API Key 也会从钥匙串里删掉。")
         }
     }
 

@@ -8,12 +8,31 @@ final class ImagePDFController: NSObject, NSWindowDelegate {
     static let identifier = NSUserInterfaceItemIdentifier("SyTools.ImagePDF")
     static let autosaveName = "SyTools.ImagePDF"
 
-    private(set) lazy var model = ImagePDFModel()
+    private(set) lazy var model: ImagePDFModel = {
+        isModelCreated = true
+        return ImagePDFModel()
+    }()
+    private var isModelCreated = false
     private var window: NSWindow?
 
     #if DEBUG
     var windowIfLoaded: NSWindow? { window }
     #endif
+
+    /// 版式（设置同步用）：窗口还没打开过时直接改存着的。
+    var settings: ImagePDFSettings {
+        get {
+            isModelCreated ? model.settings
+                : UserDefaults.standard.data(forKey: ImagePDFModel.settingsKey).flatMap { try? JSONDecoder().decode(ImagePDFSettings.self, from: $0) } ?? ImagePDFSettings()
+        }
+        set {
+            if isModelCreated {
+                model.settings = newValue
+            } else if let data = try? JSONEncoder().encode(newValue) {
+                UserDefaults.standard.set(data, forKey: ImagePDFModel.settingsKey)
+            }
+        }
+    }
 
     func show(_ urls: [URL] = []) {
         if !urls.isEmpty { model.add(urls) }

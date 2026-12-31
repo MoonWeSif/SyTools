@@ -8,10 +8,11 @@
 
 - **启动器**：搜书签、应用和命令，支持拼音和首字母；每个工具都能设全局快捷键。
 - **书签**：文件夹、标签、星标、一键收藏浏览器当前网页；用 iCloud 在多台 Mac 之间同步。
-- **翻译**：输入、划词、截图三种方式（⌥A、⌥D、⌥S）。可用系统翻译、系统词典，或接入自己的大模型（DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Gemini、Claude、Ollama 等）。API Key 存在本机钥匙串里。
+- **翻译**：输入、划词、截图三种方式（⌥A、⌥D、⌥S）。可用系统翻译、系统词典，或接入自己的大模型（DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Gemini、Claude、Ollama 等）。API Key 存在本机钥匙串里，可以选择用 iCloud 钥匙串同步。
 - **格式转换**：图片、视频、音频、文档互转，带转换前后的预览。
 - **Markdown 编辑**：粘贴 Markdown，边改边看排好版的 PDF；也能导出 Word 和网页。支持公式、代码高亮、脚注、目录。
 - **图片转 PDF**：粘贴或拖入图片，排序、裁剪、调整版式后合成 PDF。
+- **设置同步**（默认关闭）：大模型服务、翻译偏好、搜索引擎、转换和 PDF 的默认选项可以用 iCloud 在多台 Mac 之间同步；API Key 走端到端加密的 iCloud 钥匙串，快捷键可以选。
 - **照片信息**：查看 EXIF、IPTC、XMP 和内容凭证（C2PA），只读，不改原文件。
 
 ### 能转的格式
@@ -46,7 +47,7 @@ xcodebuild -project SyTools.xcodeproj -scheme SyTools -configuration Debug \
 要用 iCloud 同步，需要付费的 Apple 开发者账号，并换成自己的标识：
 
 1. 在 `SyTools.xcodeproj` 里改开发团队（`DEVELOPMENT_TEAM`）和 Bundle ID；
-2. 在 `Config/*.entitlements` 里换成自己的 iCloud 容器；
+2. 在 `Config/*.entitlements` 里换成自己的 iCloud 容器（设置同步用的键值存储和钥匙串访问组会跟着团队和 Bundle ID 变，不用改）；
 3. 把 `Config/CloudKitSchema.ckdb` 里的数据结构导入到这个容器。
 
 之后用 `scripts/build.sh` 编译，`scripts/test.sh` 跑测试。`scripts/install.sh` 和 `scripts/share.sh` 是作者自己打包、公证用的，里面的团队编号也要换。

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// 网页搜索引擎（启动器兜底项用）。
-nonisolated enum WebSearchEngine: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum WebSearchEngine: String, Codable, CaseIterable, Identifiable, Sendable {
     case google, bing, baidu, duckDuckGo
 
     static let `default` = WebSearchEngine.google

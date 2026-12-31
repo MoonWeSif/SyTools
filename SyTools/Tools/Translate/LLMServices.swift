@@ -150,6 +150,10 @@ final class LLMServiceStore {
     private(set) var services: [LLMService] = []
     /// 改了 Key 后递增，界面据此刷新（Key 不在被观察的属性里）。
     private(set) var keyRevision = 0
+    /// 设置里正开着编辑框：同步来的改动等它关了再套用。
+    @ObservationIgnored var isEditing = false
+    /// 用户改了 Key（编号、是不是清空了）。同步来的不算。
+    @ObservationIgnored var onKeyChange: (UUID, Bool) -> Void = { _, _ in }
     @ObservationIgnored private let storage: LLMServiceStorage
     @ObservationIgnored private var keyCache: [String: String] = [:]
 
@@ -212,7 +216,7 @@ final class LLMServiceStore {
 
     func remove(_ id: UUID) {
         guard let index = services.firstIndex(where: { $0.id == id }) else { return }
-        setAPIKey("", for: services[index])
+        storeKey("", for: services[index])
         services.remove(at: index)
         save()
     }
@@ -236,9 +240,58 @@ final class LLMServiceStore {
     func setAPIKey(_ key: String, for service: LLMService) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard apiKey(for: service) != trimmed else { return }
-        storage.writeKey(service.keychainAccount, trimmed)
-        keyCache[service.keychainAccount] = trimmed
+        storeKey(trimmed, for: service)
+        onKeyChange(service.id, trimmed.isEmpty)
+    }
+
+    private func storeKey(_ key: String, for service: LLMService) {
+        storage.writeKey(service.keychainAccount, key)
+        keyCache[service.keychainAccount] = key
         keyRevision += 1
+    }
+
+    // MARK: - 同步（LLMServiceSync 用）
+
+    /// 放进同步来的 Key，再读回来核对；没存进去就返回 false。
+    func applySyncedKey(_ key: String, for service: LLMService) -> Bool {
+        storage.writeKey(service.keychainAccount, key)
+        let stored = storage.readKey(service.keychainAccount) ?? ""
+        keyCache[service.keychainAccount] = stored
+        keyRevision += 1
+        return stored == key
+    }
+
+    /// 放进同步来的服务：有同一个就换掉，没有就加在最后。
+    func applySynced(_ service: LLMService) {
+        if let index = services.firstIndex(where: { $0.id == service.id }) {
+            guard services[index] != service else { return }
+            services[index] = service
+        } else {
+            services.append(service)
+        }
+        save()
+    }
+
+    /// 把几个服务按给定的先后重排，其他服务留在原来的位置。
+    func reorder(_ ids: [UUID]) {
+        let wanted = Set(ids)
+        var next = ids.compactMap { id in services.first { $0.id == id } }.makeIterator()
+        let sorted = services.map { wanted.contains($0.id) ? next.next() ?? $0 : $0 }
+        guard sorted != services else { return }
+        services = sorted
+        save()
+    }
+
+    /// 复制一份（新编号、带着 Key），插在原来那个后面。Key 没存好就不加，返回 nil。
+    func duplicate(_ service: LLMService, key: String, change: (inout LLMService) -> Void = { _ in }) -> LLMService? {
+        var copy = service
+        copy.id = UUID()
+        change(&copy)
+        if !key.isEmpty, !applySyncedKey(key, for: copy) { return nil }
+        let index = services.firstIndex { $0.id == service.id }.map { $0 + 1 } ?? services.count
+        services.insert(copy, at: index)
+        save()
+        return copy
     }
 
     private func save() {

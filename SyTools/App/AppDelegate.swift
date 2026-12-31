@@ -20,10 +20,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         // --sync-offline：不启动同步（模拟离线时的修改）；--sync-step：同步实测，不弹询问窗口。
         let arguments = ProcessInfo.processInfo.arguments
-        if !arguments.contains("--sync-offline") { services.sync.start() }
+        if !arguments.contains("--sync-offline") {
+            services.sync.start()
+            services.settingsSync.start()
+        }
         if !arguments.contains("--sync-step") { services.windows.startPresentingSyncDecisions() }
         #else
         services.sync.start()
+        services.settingsSync.start()
         services.windows.startPresentingSyncDecisions()
         #endif
         if services.sync.isAvailable {
@@ -38,7 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { AppServices.shared.sync.fetchIfStale(minimumInterval: 0) }
+            MainActor.assumeIsolated {
+                AppServices.shared.sync.fetchIfStale(minimumInterval: 0)
+                AppServices.shared.settingsSync.refresh()
+            }
+        }
+
+        // iCloud 钥匙串里的 Key 变了系统不通知，切到前台时看一眼。
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AppServices.shared.settingsSync.refresh() }
         }
 
         #if DEBUG
@@ -276,6 +288,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // --sync-step <步骤>：同步实测的一步（见 DebugSyncCheck），结果写到环境变量 SYTOOLS_SYNC_OUT 指的目录。
         if let step = value("--sync-step") {
             Task { @MainActor in await DebugSyncCheck.run(step: step) }
+        }
+        // --settings-sync-check：用假 Key 实测 iCloud 钥匙串和键值存储（见 DebugSettingsSyncCheck）。
+        if arguments.contains("--settings-sync-check") {
+            Task { @MainActor in await DebugSettingsSyncCheck.run() }
+        }
+        // --settings-sync-on：打开「同步设置」（只配合 --simulate-cloud 看界面，不碰 iCloud）。
+        if arguments.contains("--settings-sync-on"), arguments.contains("--simulate-cloud") {
+            services.settingsSync.setEnabled(true)
         }
         // --drag-check <目录>：模拟把文件夹 / 书签拖到侧边栏各处，记录落点和结果并截图（不移动鼠标）。
         if let directory = value("--drag-check") {
@@ -804,6 +824,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppServices.shared.bookmarks.saveNow()
         AppServices.shared.markdownEditor.saveBeforeTermination()
         AppServices.shared.sync.prepareForTermination()
+        AppServices.shared.settingsSync.prepareForTermination()
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
