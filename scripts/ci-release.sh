@@ -1,6 +1,6 @@
 #!/bin/zsh
 # GitHub Actions 里的打包、签名、公证（.github/workflows/release.yml）：scripts/ci-release.sh <标签> <构建号>
-# 成品放在 build/Release：SyTools-<版本>.zip 和它的 SHA-256。
+# 成品放在 build/Release：SyTools-<版本>.dmg 和它的 SHA-256。
 # 本机安装用 scripts/install.sh，不用这个：这里会改钥匙串的搜索列表，只适合用完就销毁的云端机器。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -87,27 +87,44 @@ done
 echo "签名有效，Apple 芯片和 Intel 都有"
 echo "::endgroup::"
 
-echo "::group::公证"
+# 提交公证并附上票据，断网时第一次打开也能通过检查：notarize <提交的文件> <附加票据的 App 或 DMG>
 notary() { xcrun notarytool "$@" --key "$WORK/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"; }
+notarize() {
+  local result="$WORK/notary.plist" submission notary_status attempt
+  # 连不上苹果的服务器时没有提交编号，重新提交；有了编号就以它的结果为准。
+  for attempt in 1 2 3; do
+    notary submit "$1" --wait --timeout 90m --output-format plist > "$result" || true
+    submission=$(plutil -extract id raw "$result" 2>/dev/null || true)
+    [[ -n "$submission" ]] && break
+    (( attempt < 3 )) && { echo "没有提交成功，稍后重试"; sleep 20; }
+  done
+  notary_status=$(plutil -extract status raw "$result" 2>/dev/null || echo "没有结果")
+  if [[ "$notary_status" != Accepted ]]; then
+    echo "::error::${2:t} 公证没有通过：$notary_status"
+    [[ -n "$submission" ]] && notary log "$submission" || cat "$result"
+    exit 1
+  fi
+  # 票据刚生成时可能还查不到，稍等重试几次。
+  for attempt in 1 2 3 4 5; do
+    xcrun stapler staple -q "$2" && break
+    (( attempt == 5 )) && { echo "::error::${2:t} 公证通过了，但附加票据失败"; exit 1; }
+    sleep 15
+  done
+  xcrun stapler validate -q "$2"
+  echo "${2:t} 公证通过"
+}
+
+echo "::group::公证 App"
 ditto -c -k --keepParent "$APP" "$WORK/notarize.zip"
-notary submit "$WORK/notarize.zip" --wait --timeout 90m --output-format plist > "$WORK/notary.plist" || true
-submission=$(plutil -extract id raw "$WORK/notary.plist" 2>/dev/null || true)
-notary_status=$(plutil -extract status raw "$WORK/notary.plist" 2>/dev/null || echo "没有结果")
-if [[ "$notary_status" != Accepted ]]; then
-  echo "::error::公证没有通过：$notary_status"
-  [[ -n "$submission" ]] && notary log "$submission" || cat "$WORK/notary.plist"
-  exit 1
-fi
-# 票据刚生成时可能还查不到，稍等重试几次。
-for attempt in 1 2 3 4 5; do
-  xcrun stapler staple -q "$APP" && break
-  (( attempt == 5 )) && { echo "::error::公证通过了，但附加票据失败"; exit 1; }
-  sleep 15
-done
-xcrun stapler validate -q "$APP"
-echo "公证通过"
+notarize "$WORK/notarize.zip" "$APP"
 echo "::endgroup::"
 
-ZIP="SyTools-$FULL_VERSION.zip"
-ditto -c -k --keepParent "$APP" "$OUTPUT/$ZIP"
-(cd "$OUTPUT" && shasum -a 256 "$ZIP" | tee "$ZIP.sha256")
+echo "::group::制作 DMG 并公证"
+DMG="$OUTPUT/SyTools-$FULL_VERSION.dmg"
+logged dmg scripts/make-dmg.sh "$APP" "$DMG"
+notarize "$DMG" "$DMG"
+# 和用户双击时一样，让系统的安全检查过一遍。
+logged gatekeeper spctl -a -t open --context context:primary-signature -vv "$DMG"
+echo "::endgroup::"
+
+(cd "$OUTPUT" && shasum -a 256 "${DMG:t}" | tee "${DMG:t}.sha256")

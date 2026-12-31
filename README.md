@@ -27,7 +27,7 @@
 
 ## 下载
 
-在 [Releases](https://github.com/MoonWeSif/SyTools/releases) 下载 `SyTools-<版本>.zip`，解压后把 SyTools 拖进「应用程序」文件夹。安装包经过 Developer ID 签名和 Apple 公证，可以直接打开。标着「Pre-release」的是测试版。
+在 [Releases](https://github.com/MoonWeSif/SyTools/releases) 下载 `SyTools-<版本>.dmg`，打开后把 SyTools 拖到「应用程序」文件夹。安装包经过 Developer ID 签名和 Apple 公证，可以直接打开。标着「Pre-release」的是测试版。
 
 需要 macOS 26.4 或更新版本，Apple 芯片和 Intel 都可以。没有自动更新，新版本要自己下载替换。
 
@@ -59,7 +59,7 @@ xcodebuild -project SyTools.xcodeproj -scheme SyTools -configuration Debug \
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-测试通过、在 GitHub 上批准之后，会自动打包、签名、公证，并发到 Releases。`v0.2.0-beta.1` 这样带后缀的标签发成预发布。签名用的密钥用 `scripts/setup-release-secrets.sh` 存进仓库的 `release` 环境。
+测试通过、在 GitHub 上批准之后，会自动打包、签名、公证，做成 DMG 发到 Releases。`v0.2.0-beta.1` 这样带后缀的标签发成预发布。签名用的密钥用 `scripts/setup-release-secrets.sh` 存进仓库的 `release` 环境。
 
 ## 目录
 
