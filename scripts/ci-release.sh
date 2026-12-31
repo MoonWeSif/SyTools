@@ -79,7 +79,10 @@ APP="$EXPORT/SyTools.app"
 codesign --verify --deep --strict "$APP"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" == "$VERSION" ]] || { echo "::error::App 里的版本号不对"; exit 1; }
 for binary in "$APP/Contents/MacOS/SyTools" "$APP/Contents/Helpers/weavon"; do
-  lipo "$binary" -verify_arch arm64 x86_64 || { echo "::error::${binary:t} 缺少 Apple 芯片或 Intel 版本"; exit 1; }
+  # lipo 一次只能核对一种架构，一起写会报错。
+  for arch in arm64 x86_64; do
+    lipo "$binary" -verify_arch $arch || { echo "::error::${binary:t} 缺少 $arch 版本"; exit 1; }
+  done
 done
 echo "签名有效，Apple 芯片和 Intel 都有"
 echo "::endgroup::"
