@@ -175,7 +175,7 @@ struct TranslateEngineTests {
     }()
 
     /// 截图翻译的识别部分：画一张带文字的图片交给 Vision（不需要屏幕录制权限）。
-    @Test(.disabled(if: isVirtualMachine, "虚拟机里没有文字识别模型")) func recognizesTextInRenderedImage() throws {
+    @Test(.disabled(if: isVirtualMachine, "虚拟机里没有文字识别模型")) func recognizesTextInRenderedImage() async throws {
         let size = NSSize(width: 900, height: 220)
         let image = NSImage(size: size, flipped: false) { rect in
             NSColor.white.setFill()
@@ -186,7 +186,8 @@ struct TranslateEngineTests {
             return true
         }
         let cgImage = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let text = try #require(ScreenTextRecognizer.recognize(cgImage))
+        // 和正式使用时一样放到后台：在主线程上识别，会和其他测试的清理工作互相等，整套测试卡死。
+        let text = try #require(await ScreenTextRecognizer.recognizeInBackground(cgImage))
         #expect(text.contains("Hello SyTools"))
         #expect(text.contains("今天天气很好"))
     }

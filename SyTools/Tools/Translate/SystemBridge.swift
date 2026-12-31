@@ -206,7 +206,8 @@ enum ScreenTextRecognizer {
 
     /// 在后台识别文字（大选区、字密时要一两秒），不卡界面。
     static func recognizeInBackground(_ image: CGImage) async -> String? {
-        await Task.detached(priority: .userInitiated) { recognize(image) }.value
+        // 识别时会干等系统，要用单独的线程，见 BlockingWork。
+        try? await BlockingWork.run { _ in recognize(image) }
     }
 
     /// 缩小成小窗里显示的缩略图（长边不超过 maxPixels），原图可能是 5K 的。
