@@ -62,6 +62,12 @@ git tag v0.2.0 && git push origin v0.2.0
 
 测试通过、在 GitHub 上批准之后，会自动打包、签名、公证，做成 DMG 发到 Releases。`v0.2.0-beta.1` 这样带后缀的标签发成预发布。签名用的密钥用 `scripts/setup-release-secrets.sh` 存进仓库的 `release` 环境。
 
+GitHub 带 Xcode 27 的机器有时排不上，任务会自动重跑，最多 5 次。一直排不上时，推送标签后可以在本机发版，成品一样：
+
+```bash
+scripts/release-local.sh v0.2.0
+```
+
 ## 目录
 
 | 位置 | 内容 |
