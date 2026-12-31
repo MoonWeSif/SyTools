@@ -1,0 +1,45 @@
+# GitHub 有时 15 分钟都分不到带 Xcode 27 的机器，任务一步没跑就被取消。只在这种情况下自动重跑。
+# 编译或测试真的没通过、被新的推送取消，都不重跑。发版走到批准之后才没分到机器的，重跑时要再批准一次。
+name: 没分到机器时重跑
+
+on:
+  workflow_run:
+    workflows: [检查, 发版]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 要检查的运行编号
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    name: 重跑
+    # 最多跑 5 次，一直没有机器就不再试。
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
+      github.event.workflow_run.run_attempt < 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 确认原因并重跑
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.runner_id == 0 and (.conclusion == "cancelled" or .conclusion == "failure")) | .id')
+          for job in $jobs; do
+            if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              echo "没分到机器，重跑 $RUN_ID"
+              gh run rerun "$RUN_ID" --failed
+              exit 0
+            fi
+          done
+          echo "不是没分到机器，不重跑"
