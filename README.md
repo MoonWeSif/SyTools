@@ -25,14 +25,15 @@
 
 部分格式需要自己装 `ffmpeg` 或 `cwebp`，装好后会自动启用。
 
-## 系统要求
+## 下载
 
-- macOS 26.4 或更新版本，Apple 芯片和 Intel 都可以
-- 编译需要 Xcode 27
+在 [Releases](https://github.com/MoonWeSif/SyTools/releases) 下载 `SyTools-<版本>.zip`，解压后把 SyTools 拖进「应用程序」文件夹。安装包经过 Developer ID 签名和 Apple 公证，可以直接打开。标着「Pre-release」的是测试版。
+
+需要 macOS 26.4 或更新版本，Apple 芯片和 Intel 都可以。没有自动更新，新版本要自己下载替换。
 
 ## 编译
 
-没有付费的 Apple 开发者账号也能编译，只是不能用 iCloud 同步：
+需要 Xcode 27。没有付费的 Apple 开发者账号也能编译，只是不能用 iCloud 同步：
 
 ```bash
 xcodebuild -project SyTools.xcodeproj -scheme SyTools -configuration Debug \
