@@ -368,7 +368,7 @@ struct TranslatePanelView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controller.contentHeightChanged($0) }
         .clipShape(shape)
-        .glassEffect(.regular, in: shape)
+        .panelGlass(in: shape)
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: state.presentationCount) { inputFocused = false }
     }

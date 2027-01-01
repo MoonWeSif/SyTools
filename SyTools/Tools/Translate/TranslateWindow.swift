@@ -279,7 +279,7 @@ struct TranslateWindowView: View {
                 } else {
                     TranslateResultsView(model: model, service: service, textSize: 16)
                 }
-                if !service.hasReadyLLM {
+                if !service.hasReadyLLM, !asksForSetup {
                     llmHint
                 }
             }
@@ -288,12 +288,17 @@ struct TranslateWindowView: View {
         .background(.background.secondary.opacity(0.5))
     }
 
+    /// 结果里已经在提示去设置大模型了，不用再提示一遍。
+    private var asksForSetup: Bool {
+        model.results.contains { if case .needsSetup = $0.state { true } else { false } }
+    }
+
     private var llmHint: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "sparkles")
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
-                Text("整句整段建议用大模型：译文更通顺，还能润色和讲解。")
+                Text(SystemCompatibility.hasSystemTranslation ? "整句整段建议用大模型：译文更通顺，还能润色和讲解。" : "翻译要用大模型，它还能润色和讲解。")
                 Text("在设置 › 翻译 里给 DeepSeek（或其他厂商）填上 API Key 就能用。")
                     .foregroundStyle(.secondary)
             }

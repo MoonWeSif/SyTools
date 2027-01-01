@@ -124,7 +124,7 @@ private struct BookmarkToolbar: CustomizableToolbarContent {
             SortAndGroupMenu()
         }
 
-        ToolbarSpacer(.fixed)
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed) }
 
         ToolbarItem(id: "add") {
             Menu {
@@ -199,13 +199,20 @@ private struct BookmarkToolbar: CustomizableToolbarContent {
             .help("分享所选书签")
         }
 
-        // 状态项：没有玻璃底（WWDC25-310），仅在开启 iCloud 同步时出现。
+        // 状态项：没有玻璃底（WWDC25-310），仅在开启 iCloud 同步时出现。macOS 15 的工具栏本来就没有玻璃底。
+        if #available(macOS 26, *) {
+            syncItem.sharedBackgroundVisibility(.hidden)
+        } else {
+            syncItem
+        }
+    }
+
+    private var syncItem: ToolbarItem<String, some View> {
         ToolbarItem(id: "sync") {
             if sync.isEnabled && sync.isAvailable {
                 SyncStatusButton()
             }
         }
-        .sharedBackgroundVisibility(.hidden)
     }
 
     private func addBookmark() {

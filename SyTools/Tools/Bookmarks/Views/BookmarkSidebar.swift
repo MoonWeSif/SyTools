@@ -27,8 +27,8 @@ struct BookmarkSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        // safeAreaBar：列表滚到底部栏下面时，系统会加上滚动边缘效果，不会和文字叠在一起。
-        .safeAreaBar(edge: .bottom, spacing: 0) {
+        // 列表滚到底部栏下面时，不会和文字叠在一起。
+        .scrollEdgeBar(edge: .bottom, spacing: 0, material: .sidebar) {
             HStack {
                 Button {
                     ui.createFolder(in: store, undoManager: undoManager)

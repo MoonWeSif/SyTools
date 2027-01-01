@@ -5,8 +5,6 @@ import Translation
 struct TranslateSettingsView: View {
     @AppStorage(TranslateSettings.firstLanguageKey) private var firstLanguage = "zh-Hans"
     @AppStorage(TranslateSettings.secondLanguageKey) private var secondLanguage = "en"
-    @AppStorage(TranslateSettings.appleEnabledKey) private var appleEnabled = true
-    @AppStorage(TranslateSettings.appleQualityKey) private var highFidelity = true
     @AppStorage(TranslateSettings.dictionaryEnabledKey) private var dictionaryEnabled = true
     @AppStorage(TranslateSettings.autoCopyKey) private var autoCopy = false
     @AppStorage(TranslateSettings.autoSpeakKey) private var autoSpeak = false
@@ -15,9 +13,6 @@ struct TranslateSettingsView: View {
     @AppStorage(TranslateSettings.panelPositionKey) private var panelPosition: TranslatePanelPosition = .nearMouse
 
     @State private var editing: EditingService?
-    @State private var packStatus: LanguageAvailability.Status?
-    @State private var downloadConfiguration: TranslationSession.Configuration?
-    @State private var downloadMessage: String?
     @State private var accessibilityTrusted = AccessibilityPermission.isTrusted
     @State private var screenRecordingGranted = ScreenRecordingPermission.isGranted
 
@@ -27,6 +22,15 @@ struct TranslateSettingsView: View {
     private var keyLocation: String {
         if sync.isEnabled, sync.includesKeys { return "API Key 存在这台 Mac 的钥匙串里，并用 iCloud 钥匙串同步到你的其他 Mac。" }
         return "API Key 只存在这台 Mac 的钥匙串里；想在几台 Mac 之间同步，可以在「同步」里打开。"
+    }
+
+    private var llmSummary: String {
+        let hasSystem = SystemCompatibility.hasSystemTranslation
+        return (hasSystem ? "整句整段建议用大模型：译文更通顺，还能润色和讲解。" : "翻译要用大模型，它还能润色和讲解。")
+            + "可以加多家，开着并填好 Key 的都会参与翻译，排在前面的先显示。按调用量收费："
+            + (hasSystem ? "打字时系统翻译边打边翻，大模型等你停下来" : "打字时等你停下来")
+            + "（打拼音、选字不算停）或按 ↩ 才翻，翻过的同一段文字不再请求"
+            + (hasSystem ? "；启动器里的实时译文不用它。" : "。")
     }
 
     var body: some View {
@@ -53,7 +57,7 @@ struct TranslateSettingsView: View {
             } header: {
                 Text("大模型")
             } footer: {
-                Text("整句整段建议用大模型：译文更通顺，还能润色和讲解。可以加多家，开着并填好 Key 的都会参与翻译，排在前面的先显示。按调用量收费：打字时系统翻译边打边翻，大模型等你停下来（打拼音、选字不算停）或按 ↩ 才翻，翻过的同一段文字不再请求；启动器里的实时译文不用它。" + keyLocation)
+                Text(llmSummary + keyLocation)
                     .foregroundStyle(.secondary)
             }
 
@@ -67,32 +71,8 @@ struct TranslateSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section {
-                Toggle("使用系统翻译", isOn: $appleEnabled)
-                LabeledContent("\(TranslateLanguage.name(secondLanguage)) ↔ \(TranslateLanguage.name(firstLanguage)) 语言包") {
-                    HStack(spacing: 8) {
-                        Text(packStatusText)
-                            .foregroundStyle(packStatus == .installed ? Color.secondary : Color.orange)
-                        if packStatus == .supported {
-                            Button("下载…") { requestDownload() }
-                        }
-                    }
-                }
-                if let downloadMessage {
-                    Text(downloadMessage)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                Toggle("优先用高质量模型", isOn: $highFidelity)
-            } header: {
-                Text("系统翻译")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("苹果自带的离线翻译：免费，不联网，文字不离开这台 Mac。第一次要下载语言包，也可以在系统设置 › 通用 › 语言与地区 › 翻译语言 里管理。高质量模型更准、稍慢，这台 Mac 不支持时自动改用快速模型。")
-                    Button("打开「语言与地区」设置") { openLanguageSettings() }
-                        .buttonStyle(.link)
-                }
-                .foregroundStyle(.secondary)
+            if #available(macOS 26, *), SystemCompatibility.hasSystemTranslation {
+                SystemTranslationSection(firstLanguage: firstLanguage, secondLanguage: secondLanguage)
             }
 
             Section {
@@ -155,6 +135,86 @@ struct TranslateSettingsView: View {
             }
         }
         #endif
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            accessibilityTrusted = AccessibilityPermission.isTrusted
+            screenRecordingGranted = ScreenRecordingPermission.isGranted
+        }
+    }
+
+    @ViewBuilder
+    private var languageOptions: some View {
+        ForEach(TranslateLanguage.common, id: \.self) { id in
+            Text(TranslateLanguage.name(id)).tag(id)
+        }
+    }
+
+    private func permissionRow(_ title: String, granted: Bool, use: String, open: @escaping () -> Void) -> some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Text(granted ? "已允许" : "未允许")
+                    .foregroundStyle(granted ? Color.secondary : Color.orange)
+                if !granted {
+                    Button("去允许…", action: open)
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(use).font(AppFont.secondary).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+// MARK: - 系统翻译
+
+@available(macOS 26, *)
+private struct SystemTranslationSection: View {
+    let firstLanguage: String
+    let secondLanguage: String
+    @AppStorage(TranslateSettings.appleEnabledKey) private var isEnabled = true
+    @AppStorage(TranslateSettings.appleQualityKey) private var highFidelity = true
+    @State private var packStatus: LanguageAvailability.Status?
+    @State private var downloadConfiguration: TranslationSession.Configuration?
+    @State private var downloadMessage: String?
+
+    private var canChooseModel: Bool { SystemCompatibility.hasHighFidelityTranslation }
+
+    var body: some View {
+        Section {
+            Toggle("使用系统翻译", isOn: $isEnabled)
+            languagePackRow
+            if let downloadMessage {
+                Text(downloadMessage)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if canChooseModel {
+                Toggle("优先用高质量模型", isOn: $highFidelity)
+            }
+        } header: {
+            Text("系统翻译")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("苹果自带的离线翻译：免费，不联网，文字不离开这台 Mac。第一次要下载语言包，也可以在系统设置 › 通用 › 语言与地区 › 翻译语言 里管理。"
+                    + (canChooseModel ? "高质量模型更准、稍慢，这台 Mac 不支持时自动改用快速模型。" : ""))
+                Button("打开「语言与地区」设置") { openLanguageSettings() }
+                    .buttonStyle(.link)
+            }
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private var languagePackRow: some View {
+        LabeledContent("\(TranslateLanguage.name(secondLanguage)) ↔ \(TranslateLanguage.name(firstLanguage)) 语言包") {
+            HStack(spacing: 8) {
+                Text(packStatusText)
+                    .foregroundStyle(packStatus == .installed ? Color.secondary : Color.orange)
+                if packStatus == .supported {
+                    Button("下载…") { requestDownload() }
+                }
+            }
+        }
         .translationTask(downloadConfiguration) { session in
             do {
                 try await session.prepareTranslation()
@@ -166,16 +226,7 @@ struct TranslateSettingsView: View {
         }
         .task(id: firstLanguage + secondLanguage) { await refreshPackStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            accessibilityTrusted = AccessibilityPermission.isTrusted
-            screenRecordingGranted = ScreenRecordingPermission.isGranted
             Task { await refreshPackStatus() }
-        }
-    }
-
-    @ViewBuilder
-    private var languageOptions: some View {
-        ForEach(TranslateLanguage.common, id: \.self) { id in
-            Text(TranslateLanguage.name(id)).tag(id)
         }
     }
 
@@ -190,8 +241,8 @@ struct TranslateSettingsView: View {
     }
 
     private func refreshPackStatus() async {
-        let forward = await service.apple.status(source: secondLanguage, target: firstLanguage)
-        let backward = await service.apple.status(source: firstLanguage, target: secondLanguage)
+        let forward = await AppleTranslateEngine.status(source: secondLanguage, target: firstLanguage)
+        let backward = await AppleTranslateEngine.status(source: firstLanguage, target: secondLanguage)
         // 两个方向都下载好才算已下载。
         if forward == .installed, backward == .installed {
             packStatus = .installed
@@ -219,23 +270,6 @@ struct TranslateSettingsView: View {
     private func openLanguageSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension") {
             NSWorkspace.shared.open(url)
-        }
-    }
-
-    private func permissionRow(_ title: String, granted: Bool, use: String, open: @escaping () -> Void) -> some View {
-        LabeledContent {
-            HStack(spacing: 8) {
-                Text(granted ? "已允许" : "未允许")
-                    .foregroundStyle(granted ? Color.secondary : Color.orange)
-                if !granted {
-                    Button("去允许…", action: open)
-                }
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(use).font(AppFont.secondary).foregroundStyle(.secondary)
-            }
         }
     }
 }

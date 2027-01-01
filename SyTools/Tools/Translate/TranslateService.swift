@@ -5,7 +5,10 @@ import Observation
 /// 翻译工具的中枢：引擎、大模型服务、最近翻译、朗读，以及翻译窗口、划词、截图、贴回、钉住这些动作。
 @Observable
 final class TranslateService {
-    @ObservationIgnored let apple = AppleTranslateEngine()
+    /// 系统翻译；macOS 15 上没有，只用大模型。
+    @ObservationIgnored private let systemTranslation: TranslateEngine? = {
+        if #available(macOS 26, *), SystemCompatibility.hasSystemTranslation { AppleTranslateEngine() } else { nil }
+    }()
     let llmServices: LLMServiceStore
     let history: TranslateHistory
     /// 启动器里翻译界面用的状态（输入就是启动器的搜索框）。
@@ -35,7 +38,7 @@ final class TranslateService {
         let llm: [TranslateEngine] = llmServices.readyServices.map {
             LLMTranslateEngine(service: $0, apiKey: llmServices.apiKey(for: $0))
         }
-        return llm + [apple]
+        return llm + [systemTranslation].compactMap(\.self)
     }
 
     /// 有没有配置好的大模型服务（没有时翻译窗口里提示去设置）。

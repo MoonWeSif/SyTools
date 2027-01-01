@@ -154,7 +154,7 @@ struct ImagePDFView: View {
             Button { model.showsPreview.toggle() } label: { Label(model.showsPreview ? "隐藏预览" : "显示预览", systemImage: "sidebar.trailing") }
                 .help(model.showsPreview ? "隐藏右边的预览" : "显示右边的预览")
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("导出 PDF…") { controller.export() }

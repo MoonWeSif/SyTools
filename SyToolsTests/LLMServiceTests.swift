@@ -325,12 +325,14 @@ struct LLMServiceStoreTests {
         let memory = MemoryLLMStorage()
         let service = TranslateService(historyURL: nil, llmStorage: memory.storage)
         #expect(!service.hasReadyLLM)
-        #expect(service.engines.map(\.id) == ["apple"])
+        // macOS 15 上没有系统翻译，只有大模型。
+        let system = SystemCompatibility.hasSystemTranslation ? ["apple"] : []
+        #expect(service.engines.map(\.id) == system)
 
         let deepseek = service.llmServices.services[0]
         service.llmServices.setAPIKey("sk-1", for: deepseek)
         #expect(service.hasReadyLLM)
-        #expect(service.engines.map(\.id) == ["llm:" + deepseek.id.uuidString, "apple"])
+        #expect(service.engines.map(\.id) == ["llm:" + deepseek.id.uuidString] + system)
         #expect(service.engines.first?.name == "DeepSeek · deepseek-chat")
     }
 }

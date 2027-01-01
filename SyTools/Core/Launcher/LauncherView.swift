@@ -30,7 +30,7 @@ struct LauncherView: View {
                 .allowsHitTesting(showsFooter)
         }
         .clipShape(shape)
-        .glassEffect(.regular, in: shape)
+        .panelGlass(in: shape)
         // 呼出：淡入并从 96% 放大；减弱动态效果时只淡入。
         .scaleEffect(model.isPresented || Motion.reduceMotion ? 1 : 0.96, anchor: .top)
         .opacity(model.isPresented ? 1 : 0)

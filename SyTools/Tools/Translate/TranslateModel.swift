@@ -357,7 +357,7 @@ final class TranslateModel {
         let active = activeEngines()
         guard !active.isEmpty else {
             let message = mode == .translate
-                ? "没有能用的翻译引擎。在设置 › 翻译 里添加大模型服务（例如填入 DeepSeek 的 API Key），或者打开系统翻译。"
+                ? "没有能用的翻译引擎。在设置 › 翻译 里添加大模型服务（例如填入 DeepSeek 的 API Key）\(SystemCompatibility.hasSystemTranslation ? "，或者打开系统翻译" : "")。"
                 : "\(mode.title)需要大模型。在设置 › 翻译 里添加一个大模型服务（例如填入 DeepSeek 的 API Key）。"
             results = [EngineResult(id: "none", name: mode.title, state: .needsSetup(message))]
             isComplete = true

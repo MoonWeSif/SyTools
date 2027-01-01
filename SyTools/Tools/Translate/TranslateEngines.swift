@@ -91,6 +91,8 @@ extension TranslateEngine {
 // MARK: - 系统翻译
 
 /// 苹果的离线翻译（Translation 框架）。语言包没下载时返回 `.needsLanguageDownload`，由设置页引导下载。
+/// macOS 15 上只能挂在一个界面上翻译，所以那里不提供系统翻译（见 `SystemCompatibility.hasSystemTranslation`）。
+@available(macOS 26, *)
 final class AppleTranslateEngine: TranslateEngine {
     let id = "apple"
     let name = "系统翻译"
@@ -101,7 +103,7 @@ final class AppleTranslateEngine: TranslateEngine {
     /// 「高质量」模型在这台 Mac 上用不了时记下来，之后直接用「快速」。
     private var highFidelityUnavailable = false
 
-    func status(source: String, target: String) async -> LanguageAvailability.Status {
+    static func status(source: String, target: String) async -> LanguageAvailability.Status {
         await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
     }
 
@@ -110,7 +112,7 @@ final class AppleTranslateEngine: TranslateEngine {
         if source == request.target {
             return request.text
         }
-        switch await status(source: source, target: request.target) {
+        switch await Self.status(source: source, target: request.target) {
         case .installed:
             break
         case .supported:
@@ -121,7 +123,7 @@ final class AppleTranslateEngine: TranslateEngine {
             break
         }
 
-        let wantsHighFidelity = TranslateSettings.appleHighFidelity && !highFidelityUnavailable
+        let wantsHighFidelity = SystemCompatibility.hasHighFidelityTranslation && TranslateSettings.appleHighFidelity && !highFidelityUnavailable
         do {
             return try await run(request.text, source: source, target: request.target, highFidelity: wantsHighFidelity)
         } catch TranslationError.notInstalled {
@@ -135,16 +137,23 @@ final class AppleTranslateEngine: TranslateEngine {
 
     private func run(_ text: String, source: String, target: String, highFidelity: Bool) async throws -> String {
         let key = "\(source)>\(target)>\(highFidelity)"
-        let session = sessions[key] ?? TranslationSession(
-            installedSource: Locale.Language(identifier: source),
-            target: Locale.Language(identifier: target),
-            preferredStrategy: highFidelity ? .highFidelity : .lowLatency
+        let session = sessions[key] ?? makeSession(
+            from: Locale.Language(identifier: source), to: Locale.Language(identifier: target), highFidelity: highFidelity
         )
         sessions[key] = session
         let response = try await session.translate(text)
         let result = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !result.isEmpty else { throw TranslateFailure.emptyResult }
         return result
+    }
+
+    /// 26.4 起才能选模型，之前的版本用系统默认的。
+    private func makeSession(from source: Locale.Language, to target: Locale.Language, highFidelity: Bool) -> TranslationSession {
+        if #available(macOS 26.4, *) {
+            TranslationSession(installedSource: source, target: target, preferredStrategy: highFidelity ? .highFidelity : .lowLatency)
+        } else {
+            TranslationSession(installedSource: source, target: target)
+        }
     }
 }
 

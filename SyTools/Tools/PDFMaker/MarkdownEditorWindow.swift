@@ -166,7 +166,7 @@ struct MarkdownEditorView: View {
             }
             .pickerStyle(.segmented)
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
+        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("导出 PDF…") { controller.export() }

@@ -58,7 +58,7 @@ struct BookmarkListView: View {
                 .transition(.opacity)
         }
         .animation(Motion.contentSwitch, value: key)
-        .safeAreaBar(edge: .top) {
+        .scrollEdgeBar(edge: .top) {
             if ui.isSearching, (ui.sidebarSelection ?? .all) != .all {
                 SearchScopeBar()
             }

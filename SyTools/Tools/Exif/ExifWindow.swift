@@ -152,7 +152,7 @@ struct ExifWindowView: View {
 
     private var emptyState: some View {
         VStack(spacing: 14) {
-            Image(systemName: "photo.badge.magnifyingglass")
+            Image(systemName: "text.below.photo")
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(.secondary)
             Text("把照片拖到这里")
@@ -407,7 +407,7 @@ private struct LocationMap: View {
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(alignment: .bottomTrailing) {
             Button {
-                let item = MKMapItem(location: CLLocation(latitude: latitude, longitude: longitude), address: nil)
+                let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
                 item.name = "拍摄地点"
                 item.openInMaps()
             } label: {

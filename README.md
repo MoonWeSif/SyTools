@@ -2,13 +2,13 @@
 
 一个原生的 macOS 效率工具：按 ⌥Space 打开启动器，搜书签、开应用、翻译、转格式，都在同一个输入框里。
 
-用 SwiftUI 和 AppKit 编写，界面为中文。翻译可以用系统自带的离线翻译，格式转换全部在本机进行。
+用 SwiftUI 和 AppKit 编写，界面为中文。翻译可以用系统自带的离线翻译（macOS 26 起），格式转换全部在本机进行。
 
 ## 功能
 
 - **启动器**：搜书签、应用和命令，支持拼音和首字母；每个工具都能设全局快捷键。
 - **书签**：文件夹、标签、星标、一键收藏浏览器当前网页；用 iCloud 在多台 Mac 之间同步。
-- **翻译**：输入、划词、截图三种方式（⌥A、⌥D、⌥S）。可用系统翻译、系统词典，或接入自己的大模型（DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Gemini、Claude、Ollama 等）。API Key 存在本机钥匙串里，可以选择用 iCloud 钥匙串同步。
+- **翻译**：输入、划词、截图三种方式（⌥A、⌥D、⌥S）。可用系统翻译（macOS 26 起）、系统词典，或接入自己的大模型（DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Gemini、Claude、Ollama 等）。API Key 存在本机钥匙串里，可以选择用 iCloud 钥匙串同步。
 - **格式转换**：图片、视频、音频、文档互转，带转换前后的预览。
 - **Markdown 编辑**：粘贴 Markdown，边改边看排好版的 PDF；也能导出 Word 和网页。支持公式、代码高亮、脚注、目录。
 - **图片转 PDF**：粘贴或拖入图片，排序、裁剪、调整版式后合成 PDF。
@@ -30,7 +30,7 @@
 
 在 [Releases](https://github.com/MoonWeSif/SyTools/releases) 下载 `SyTools-<版本>.dmg`，打开后把 SyTools 拖到「应用程序」文件夹。安装包经过 Developer ID 签名和 Apple 公证，可以直接打开。标着「Pre-release」的是测试版。
 
-需要 macOS 26.4 或更新版本，Apple 芯片和 Intel 都可以。没有自动更新，新版本要自己下载替换。
+需要 macOS 15 或更新版本，Apple 芯片和 Intel 都可以。macOS 15 上没有系统翻译，翻译要接入自己的大模型；macOS 26.4 起系统翻译可以选「高质量」模型。没有自动更新，新版本要自己下载替换。
 
 ## 编译
 

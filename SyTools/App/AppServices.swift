@@ -63,7 +63,7 @@ final class AppServices {
         let translate = TranslateService(historyURL: AppPaths.isRunningTests ? nil : AppPaths.supportDirectory.appendingPathComponent("translate-history.json"))
         #if DEBUG
         // 调试：--translate-mock 用假引擎（截图检查界面用，不依赖语言包和网络）。
-        if ProcessInfo.processInfo.arguments.contains("--translate-mock") { translate.engineOverride = [MockTranslateEngine(), MockSystemTranslateEngine()] }
+        if ProcessInfo.processInfo.arguments.contains("--translate-mock") { translate.engineOverride = SystemCompatibility.hasSystemTranslation ? [MockTranslateEngine(), MockSystemTranslateEngine()] : [MockTranslateEngine()] }
         #endif
         self.translate = translate
         settingsSync = Self.makeSettingsSync(
